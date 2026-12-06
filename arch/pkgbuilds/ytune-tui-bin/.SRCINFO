@@ -14,6 +14,7 @@ pkgbase = ytune-tui-bin
 	optdepends = foot: album covers via Sixel
 	provides = ytune-tui
 	conflicts = ytune-tui
+	options = !debug
 	source = https://github.com/NetoTTT/YTune/releases/download/tui-v0.1.3/ytune-tui_0.1.3_linux_x86_64.tar.gz
 	sha256sums = 290d1a17c350a6796b4d95cf23924129057cf758dbfa0b2cfbf930781aced38f
 
