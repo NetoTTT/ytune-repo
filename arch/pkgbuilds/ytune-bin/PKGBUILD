@@ -6,6 +6,7 @@ pkgdesc="Native YouTube Music desktop app with tray, mini player, synced lyrics 
 arch=('x86_64')
 url="https://github.com/NetoTTT/YTune"
 license=('GPL-3.0-only')
+options=('!debug')
 depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'gst-plugins-good' 'gst-plugins-bad' 'gst-libav' 'hicolor-icon-theme')
 provides=('ytune')
 conflicts=('ytune')
