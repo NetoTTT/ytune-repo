@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YTune package repository</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+  pre { background: #f4f4f4; padding: .8rem 1rem; overflow-x: auto; border-radius: 6px; }
+  code { font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>YTune package repository</h1>
+<p>Signed APT and pacman repositories for <a href="https://github.com/NetoTTT/YTune">YTune</a>
+(unofficial YouTube Music clients). Packages: <code>ytune-tui</code> (terminal) and the desktop app
+(<code>y-tune</code> on Debian/Ubuntu, <code>ytune-bin</code> on Arch).</p>
+<p>Signing key: <a href="key.gpg">key.gpg</a>, fingerprint
+<code>1886 B311 C402 E2B2 45AE  EE04 83A9 93B8 82C5 DFB2</code>.</p>
+
+<h2>Debian / Ubuntu / Mint (amd64)</h2>
+<pre><code>curl -fsSL https://netottt.github.io/ytune-repo/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/ytune.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ytune.gpg] https://netottt.github.io/ytune-repo/apt stable main" | sudo tee /etc/apt/sources.list.d/ytune.list
+sudo apt update
+sudo apt install ytune-tui y-tune</code></pre>
+
+<h2>Arch Linux (x86_64)</h2>
+<pre><code>curl -fsSL https://netottt.github.io/ytune-repo/key.gpg -o /tmp/ytune.gpg
+sudo pacman-key --add /tmp/ytune.gpg
+sudo pacman-key --lsign-key 1886B311C402E2B245AEEE0483A993B882C5DFB2</code></pre>
+<p>Append to <code>/etc/pacman.conf</code>:</p>
+<pre><code>[ytune]
+SigLevel = Required
+Server = https://netottt.github.io/ytune-repo/arch/$arch</code></pre>
+<pre><code>sudo pacman -Syu ytune-tui-bin ytune-bin</code></pre>
+
+<h2>Windows (Scoop)</h2>
+<pre><code>scoop bucket add ytune https://github.com/NetoTTT/scoop-ytune
+scoop install ytune/ytune-tui ytune/ytune</code></pre>
+
+<p>Source and build workflow: <a href="https://github.com/NetoTTT/ytune-repo">github.com/NetoTTT/ytune-repo</a>.</p>
+</body>
+</html>

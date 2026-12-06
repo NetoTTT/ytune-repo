@@ -1,0 +1,198 @@
+name: Build and publish repositories
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if versions did not change'
+        type: boolean
+        default: true
+  repository_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: NetoTTT/YTune
+  PAGES_URL: https://netottt.github.io/ytune-repo
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tui: ${{ steps.v.outputs.tui }}
+      lite: ${{ steps.v.outputs.lite }}
+      changed: ${{ steps.v.outputs.changed }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rel=$(gh api "repos/$UPSTREAM/releases?per_page=100" --paginate \
+            | jq -s 'add | map(select(.draft|not) | select(.prerelease|not))')
+          latest() { echo "$rel" | jq -r --arg p "$1" \
+            'map(select(.tag_name|startswith($p))) | sort_by(.published_at) | last | .tag_name' | sed "s/^$1//"; }
+          tui=$(latest tui-v); lite=$(latest lite-v)
+          echo "tui=$tui lite=$lite"
+          [ -n "$tui" ] && [ "$tui" != null ] && [ -n "$lite" ] && [ "$lite" != null ]
+          deployed=$(curl -fsSL "$PAGES_URL/versions.json" 2>/dev/null || echo '{}')
+          dtui=$(echo "$deployed" | jq -r '.tui // ""'); dlite=$(echo "$deployed" | jq -r '.lite // ""')
+          changed=false
+          if [ "$tui" != "$dtui" ] || [ "$lite" != "$dlite" ]; then changed=true; fi
+          if [ "${{ github.event_name }}" != schedule ]; then changed=true; fi
+          echo "deployed tui=$dtui lite=$dlite -> changed=$changed"
+          { echo "tui=$tui"; echo "lite=$lite"; echo "changed=$changed"; } >> "$GITHUB_OUTPUT"
+
+  apt:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils gnupg
+      - name: Import signing key
+        run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+      - name: Build APT repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TUI: ${{ needs.check.outputs.tui }}
+          LITE: ${{ needs.check.outputs.lite }}
+        run: |
+          set -euo pipefail
+          mkdir -p apt/pool/main apt/dists/stable/main/binary-amd64
+          gh release download "tui-v$TUI" -R "$UPSTREAM" -p "ytune-tui_${TUI}_amd64.deb" -D apt/pool/main
+          gh release download "lite-v$LITE" -R "$UPSTREAM" -p "ytune-lite_${LITE}_amd64.deb" -D apt/pool/main
+          cd apt
+          apt-ftparchive packages pool/main > dists/stable/main/binary-amd64/Packages
+          gzip -9kn dists/stable/main/binary-amd64/Packages
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin=YTune \
+            -o APT::FTPArchive::Release::Label=YTune \
+            -o APT::FTPArchive::Release::Suite=stable \
+            -o APT::FTPArchive::Release::Codename=stable \
+            -o APT::FTPArchive::Release::Architectures=amd64 \
+            -o APT::FTPArchive::Release::Components=main \
+            -o APT::FTPArchive::Release::Description="YTune packages" \
+            release dists/stable > ../Release
+          mv ../Release dists/stable/Release
+          gpg --batch --yes --clearsign -o dists/stable/InRelease dists/stable/Release
+          gpg --batch --yes -abs -o dists/stable/Release.gpg dists/stable/Release
+          cat dists/stable/main/binary-amd64/Packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apt
+          path: apt
+
+  arch:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed base-devel pacman-contrib git gnupg
+      - uses: actions/checkout@v4
+      - name: Update PKGBUILDs
+        env:
+          TUI: ${{ needs.check.outputs.tui }}
+          LITE: ${{ needs.check.outputs.lite }}
+        run: |
+          set -euo pipefail
+          useradd -m builder
+          cp -r arch/pkgbuilds /home/builder/pkgbuilds
+          chown -R builder: /home/builder/pkgbuilds
+          for pair in "ytune-tui-bin:$TUI" "ytune-bin:$LITE"; do
+            name=${pair%%:*}; ver=${pair#*:}
+            d=/home/builder/pkgbuilds/$name
+            old=$(sed -n 's/^pkgver=//p' "$d/PKGBUILD")
+            if [ "$old" != "$ver" ]; then
+              sed -i -e "s/^pkgver=.*/pkgver=$ver/" -e "s/^pkgrel=.*/pkgrel=1/" "$d/PKGBUILD"
+            fi
+            su builder -c "cd $d && updpkgsums && makepkg --printsrcinfo > .SRCINFO"
+          done
+      - name: Build packages
+        run: |
+          set -euo pipefail
+          for name in ytune-tui-bin ytune-bin; do
+            su builder -c "cd /home/builder/pkgbuilds/$name && PACKAGER='NetoTTT <https://github.com/NetoTTT>' makepkg -d --noconfirm --cleanbuild"
+          done
+      - name: Sign packages and build database
+        run: |
+          set -euo pipefail
+          export GNUPGHOME=$(mktemp -d)
+          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          mkdir -p out/arch/x86_64
+          cp /home/builder/pkgbuilds/*/*.pkg.tar.zst out/arch/x86_64/
+          cd out/arch/x86_64
+          for p in *.pkg.tar.zst; do gpg --batch --yes --local-user "$fpr" --detach-sign --no-armor "$p"; done
+          GPGKEY=$fpr repo-add --sign --key "$fpr" ytune.db.tar.gz *.pkg.tar.zst
+          for l in ytune.db ytune.files ytune.db.sig ytune.files.sig; do
+            if [ -L "$l" ]; then t=$(readlink "$l"); rm "$l"; cp "$t" "$l"; fi
+          done
+          ls -la
+          mkdir -p ../../pkgbuilds
+          for name in ytune-tui-bin ytune-bin; do
+            mkdir -p ../../pkgbuilds/$name
+            cp /home/builder/pkgbuilds/$name/PKGBUILD /home/builder/pkgbuilds/$name/.SRCINFO ../../pkgbuilds/$name/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: out
+          include-hidden-files: true
+
+  deploy:
+    needs: [check, apt, arch]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apt
+          path: public/apt
+      - uses: actions/download-artifact@v4
+        with:
+          name: arch
+          path: build
+      - name: Assemble site
+        env:
+          TUI: ${{ needs.check.outputs.tui }}
+          LITE: ${{ needs.check.outputs.lite }}
+        run: |
+          set -euo pipefail
+          mkdir -p public/arch
+          cp -r build/arch/x86_64 public/arch/
+          cp site/key.gpg site/index.html public/
+          touch public/.nojekyll
+          printf '{"tui":"%s","lite":"%s"}\n' "$TUI" "$LITE" > public/versions.json
+          find public -type f | sort
+      - name: Commit updated PKGBUILDs
+        run: |
+          set -euo pipefail
+          cp -r build/pkgbuilds/. arch/pkgbuilds/
+          if [ -n "$(git status --porcelain arch/pkgbuilds)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add arch/pkgbuilds
+            git commit -m "arch: bump PKGBUILDs (tui ${{ needs.check.outputs.tui }}, lite ${{ needs.check.outputs.lite }})"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: pages
+        uses: actions/deploy-pages@v4
