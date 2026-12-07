@@ -1,6 +1,6 @@
 # Maintainer: NetoTTT <https://github.com/NetoTTT>
 pkgname=ytune-tui-bin
-pkgver=0.1.3
+pkgver=0.1.5
 pkgrel=1
 pkgdesc="YouTube Music in the terminal: album covers, synced lyrics, vim keys, background playback (unofficial)"
 arch=('x86_64')
@@ -13,7 +13,7 @@ optdepends=('kitty: album covers via the Kitty graphics protocol'
 provides=('ytune-tui')
 conflicts=('ytune-tui')
 source=("https://github.com/NetoTTT/YTune/releases/download/tui-v${pkgver}/ytune-tui_${pkgver}_linux_x86_64.tar.gz")
-sha256sums=('290d1a17c350a6796b4d95cf23924129057cf758dbfa0b2cfbf930781aced38f')
+sha256sums=('525687c5cd9e1312a8a73b106c401bb3fd0145b550de93d24c12a6250e890885')
 
 package() {
   cd "ytune-tui_${pkgver}_linux_x86_64"
