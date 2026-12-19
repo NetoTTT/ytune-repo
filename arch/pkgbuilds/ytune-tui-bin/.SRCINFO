@@ -1,6 +1,6 @@
 pkgbase = ytune-tui-bin
 	pkgdesc = YouTube Music in the terminal: album covers, synced lyrics, vim keys, background playback (unofficial)
-	pkgver = 0.2.7
+	pkgver = 0.2.8
 	pkgrel = 1
 	url = https://github.com/NetoTTT/YTune
 	arch = x86_64
@@ -15,7 +15,7 @@ pkgbase = ytune-tui-bin
 	provides = ytune-tui
 	conflicts = ytune-tui
 	options = !debug
-	source = https://github.com/NetoTTT/YTune/releases/download/tui-v0.2.7/ytune-tui_0.2.7_linux_x86_64.tar.gz
-	sha256sums = c62a9785b4c834a59ce984274df0cebb106fadd8328abb6d70171f3adf2ab691
+	source = https://github.com/NetoTTT/YTune/releases/download/tui-v0.2.8/ytune-tui_0.2.8_linux_x86_64.tar.gz
+	sha256sums = f303f4fab6f406f54bbc09895dfa79129c4b95e3872d373e574fb47092234d86
 
 pkgname = ytune-tui-bin
