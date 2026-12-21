@@ -1,6 +1,6 @@
 # Maintainer: NetoTTT <https://github.com/NetoTTT>
 pkgname=ytune-bin
-pkgver=0.2.9
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Native YouTube Music desktop app with tray, mini player, synced lyrics and Discord presence (unofficial)"
 arch=('x86_64')
@@ -11,7 +11,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'gst-plugins-good' 'gst-plugins-bad' 'gs
 provides=('ytune')
 conflicts=('ytune')
 source=("https://github.com/NetoTTT/YTune/releases/download/lite-v${pkgver}/ytune-lite_${pkgver}_amd64.deb")
-sha256sums=('c2cd97654fa8667fc63c57b5bd0836842387f3f8bfec29394b6f722d2002300e')
+sha256sums=('4726c5cc527f5ae119664801876675fa05e74e02bece85c3ffe8c3ca1b28a4ed')
 noextract=("ytune-lite_${pkgver}_amd64.deb")
 
 package() {
