@@ -1,6 +1,6 @@
 pkgbase = ytune-bin
 	pkgdesc = Native YouTube Music desktop app with tray, mini player, synced lyrics and Discord presence (unofficial)
-	pkgver = 0.3.6
+	pkgver = 0.3.7
 	pkgrel = 1
 	url = https://github.com/NetoTTT/YTune
 	arch = x86_64
@@ -14,9 +14,9 @@ pkgbase = ytune-bin
 	depends = hicolor-icon-theme
 	provides = ytune
 	conflicts = ytune
-	noextract = ytune-lite_0.3.6_amd64.deb
+	noextract = ytune-lite_0.3.7_amd64.deb
 	options = !debug
-	source = https://github.com/NetoTTT/YTune/releases/download/lite-v0.3.6/ytune-lite_0.3.6_amd64.deb
-	sha256sums = e188c14a937e97f4d7d405a80f950eae5ae37c2bb406bd1b06f49ec5347fcbb6
+	source = https://github.com/NetoTTT/YTune/releases/download/lite-v0.3.7/ytune-lite_0.3.7_amd64.deb
+	sha256sums = a8636281d91e96ae283ac14676716c233578adf3820bf0a56508c5b7910e3dba
 
 pkgname = ytune-bin
